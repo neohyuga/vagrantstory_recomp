@@ -1,0 +1,71 @@
+From e524c10717ad25726cc10128368b903a53a54a17 Mon Sep 17 00:00:00 2001
+From: neohyuga <4462186+neohyuga@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 18:08:47 -0500
+Subject: [PATCH] HD textures: raise the decoded-image and GL cache budgets
+
+Defaults sized for a machine with plenty of RAM and VRAM: 2 GiB for the
+decoded texture pack and composition caches, 4 GiB / 512 entries for the
+GL texture cache. Larger packs no longer thrash.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+---
+ runtime/src/duckstation_texture_pack.cpp | 4 ++--
+ runtime/src/gpu_gl_renderer.c            | 4 ++--
+ runtime/src/gpu_hd_textures.cpp          | 4 ++--
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/runtime/src/duckstation_texture_pack.cpp b/runtime/src/duckstation_texture_pack.cpp
+index fa0f86da..0d437697 100644
+--- a/runtime/src/duckstation_texture_pack.cpp
++++ b/runtime/src/duckstation_texture_pack.cpp
+@@ -44,7 +44,7 @@ constexpr size_t kMaxRectCache = 256;
+ constexpr size_t kMaxDumps = 8192;
+ constexpr size_t kMaxDumpQueue = 8;
+ constexpr size_t kMaxDecodeQueue = 32;
+-constexpr size_t kDefaultBudget = 64u * 1024u * 1024u;
++constexpr size_t kDefaultBudget = size_t{2048} * 1024u * 1024u;
+ constexpr size_t kMaxEncoded = 64u * 1024u * 1024u;
+ constexpr size_t kMaxSnapshots = 64u * 1024u * 1024u;
+ constexpr size_t kMaxPaletteRecords = 8192;
+@@ -1086,7 +1086,7 @@ int duck_texture_pack_request_decode(DuckTexturePack* p, uint64_t id) {
+         }
+         if (!w.budget) return HD_TEXTURE_LOOKUP_ERROR;
+         if (w.decode_queue.size() >= kMaxDecodeQueue) return HD_TEXTURE_LOOKUP_NONE;
+-        if (w.decoded.size() >= 512) {
++        if (w.decoded.size() >= 8192) {
+             auto victim = w.decoded.end();
+             for (auto item = w.decoded.begin(); item != w.decoded.end(); ++item)
+                 if ((item->second.status == DecodeStatus::Ready || item->second.status == DecodeStatus::Failed) &&
+diff --git a/runtime/src/gpu_gl_renderer.c b/runtime/src/gpu_gl_renderer.c
+index 92ad1c00..48ff9b39 100644
+--- a/runtime/src/gpu_gl_renderer.c
++++ b/runtime/src/gpu_gl_renderer.c
+@@ -3452,8 +3452,8 @@ static int   s_tb_mask = 0, s_tb_filter = 0;
+ static GLuint s_tb_bank_tex;
+ static GLuint s_tb_hd_tex;
+ 
+-#define HD_GL_CACHE_CAP 64
+-#define HD_GL_CACHE_BUDGET (128u * 1024u * 1024u)
++#define HD_GL_CACHE_CAP 512
++#define HD_GL_CACHE_BUDGET ((size_t)4096 * 1024u * 1024u)
+ typedef struct HdGlTexture {
+     uint64_t generation, key;
+     uint64_t last_use;
+diff --git a/runtime/src/gpu_hd_textures.cpp b/runtime/src/gpu_hd_textures.cpp
+index e23b320e..55261007 100644
+--- a/runtime/src/gpu_hd_textures.cpp
++++ b/runtime/src/gpu_hd_textures.cpp
+@@ -19,8 +19,8 @@
+ 
+ namespace {
+ constexpr size_t kVramWords = 1024u * 512u;
+-constexpr size_t kCompositionBudget = 64u * 1024u * 1024u;
+-constexpr size_t kCompositionCount = 16;
++constexpr size_t kCompositionBudget = size_t{2048} * 1024u * 1024u;
++constexpr size_t kCompositionCount = 512;
+ constexpr uint32_t kCompositionDimension = 8192;
+ constexpr size_t kMaxParts = 64;
+ struct Composition {
+-- 
+2.56.1
+
